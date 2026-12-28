@@ -27,9 +27,12 @@ c=Pz.setdefault("Carrusel de destinos",[0,0]); c[0]+=max(0,n(T["impressions"])-s
 # detalle por pieza (suma de todas las versiones del mismo anuncio)
 aed,areg,ared=[rd(p) for p in sys.argv[6:9]]
 A={}
-def pz(nm): return A.setdefault(pieza(nm),{"n":pieza(nm),"est":"Pausado","imp":0,"cli":0,"int":0,"thr":0,"obj":[0,0,0],"red":{"ig":[0,0],"fb":[0,0],"ot":[0,0]},"edad":{},"reg":{}})
+# ver = [version, impresiones, personas]; las personas de varias versiones no se pueden sumar (se repiten)
+def version(s): return {"Alcance":"Campaña de alcance","IG":"Tráfico, Instagram","FB":"Tráfico, Facebook"}.get(s.split(" | ")[-1],"Tráfico, primera versión")
+def pz(nm): return A.setdefault(pieza(nm),{"n":pieza(nm),"est":"Pausado","imp":0,"cli":0,"int":0,"thr":0,"obj":[0,0,0],"ver":[],"red":{"ig":[0,0],"fb":[0,0],"ot":[0,0]},"edad":{},"reg":{}})
 for a in R["piezas"]:
     q=pz(a["name"]); q["imp"]+=n(a.get("impressions")); q["cli"]+=n(a.get("link_click")); q["int"]+=sum(n(a.get(k)) for k in("post_reaction","post_save","post_shares","comment")); q["thr"]+=n(a.get("video_thruplay_watched_actions"))
+    if n(a.get("reach")): q["ver"].append([version(a["name"]),n(a.get("impressions")),n(a["reach"])])
     if "| Alcance" in a["name"]: q["obj"][0]+=n(a.get("impressions"))
     else: q["obj"][1]+=n(a.get("link_click")); q["obj"][2]+=n(a.get("impressions"))
     e=a.get("effective_status","")
