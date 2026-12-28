@@ -21,14 +21,22 @@ async function pide(extra) {
   }
   return filas;
 }
+async function estados() {
+  const q = new URLSearchParams({ fields: 'name,effective_status', limit: '200' });
+  const r = await fetch(`${API}/act_${CUENTA}/ads?${q}`, { headers: { Authorization: 'Bearer ' + TOKEN } }), j = await r.json();
+  if (!r.ok) throw new Error(`Meta respondió ${r.status} (estados)`);
+  return j.data;
+}
 const acc = (r, ...t) => { for (const k of t) { const a = (r.actions || []).find(x => x.action_type === k); if (a) return n(a.value); } return 0; };
 const cli = r => acc(r, 'link_click');
 const F = 'impressions,reach,actions';
-const [[T], anuncios, conj, dias, edad, region, ubic] = await Promise.all([
-  pide({ level: 'account', fields: F }), pide({ level: 'ad', fields: 'ad_name,impressions,actions' }),
+const NA = 'ad_name,impressions,actions';
+const [[T], anuncios, conj, dias, edad, region, ubic, aEdad, aReg, aRed, lista] = await Promise.all([
+  pide({ level: 'account', fields: F }), pide({ level: 'ad', fields: 'ad_name,impressions,actions,video_thruplay_watched_actions' }),
   pide({ level: 'adset', fields: 'results' }), pide({ level: 'account', fields: F, breakdowns: 'publisher_platform', time_increment: '1' }),
   pide({ level: 'account', fields: F, breakdowns: 'age,gender' }), pide({ level: 'account', fields: F, breakdowns: 'region' }),
-  pide({ level: 'account', fields: F, breakdowns: 'publisher_platform,platform_position' })]);
+  pide({ level: 'account', fields: F, breakdowns: 'publisher_platform,platform_position' }),
+  pide({ level: 'ad', fields: NA, breakdowns: 'age,gender' }), pide({ level: 'ad', fields: NA, breakdowns: 'region' }), pide({ level: 'ad', fields: NA, breakdowns: 'publisher_platform' }), estados()]);
 if (!T) throw new Error('Meta no devolvió resultados');
 const D = {}, E = {}, Z = {};
 for (const r of dias) { const d = D[r.date_start] ??= { d: r.date_start, ig: [0, 0], fb: [0, 0], ot: [0, 0] }, k = { instagram: 'ig', facebook: 'fb' }[r.publisher_platform] || 'ot'; d[k][0] += n(r.impressions); d[k][1] += cli(r); }
@@ -39,6 +47,13 @@ for (const a of anuncios) { const p = Z[pieza(a.ad_name)] ??= [0, 0]; p[0] += n(
 let imp = n(T.impressions), clt = cli(T);
 const suma = i => Object.values(Z).reduce((x, v) => x + v[i], 0), C = Z['Carrusel de destinos'] ??= [0, 0];
 C[0] += Math.max(0, imp - suma(0)); C[1] += Math.max(0, clt - suma(1));
+const A = {}, pz = nm => A[pieza(nm)] ??= { n: pieza(nm), est: 'Pausado', imp: 0, cli: 0, int: 0, thr: 0, red: { ig: [0, 0], fb: [0, 0], ot: [0, 0] }, edad: {}, reg: {} };
+for (const a of lista) { if (!a.name.includes(' | ')) continue; const q = pz(a.name); if (a.effective_status === 'ACTIVE') q.est = 'Activo'; else if (['PENDING_REVIEW', 'IN_PROCESS', 'PREAPPROVED'].includes(a.effective_status) && q.est !== 'Activo') q.est = 'En revisión'; }
+for (const a of anuncios) { const q = pz(a.ad_name); q.imp += n(a.impressions); q.cli += cli(a); q.int += acc(a, 'post_reaction') + acc(a, 'onsite_conversion.post_save') + acc(a, 'post') + acc(a, 'comment'); q.thr += n(a.video_thruplay_watched_actions?.[0]?.value); }
+for (const r of aRed) { const v = pz(r.ad_name).red[{ instagram: 'ig', facebook: 'fb' }[r.publisher_platform] || 'ot']; v[0] += n(r.impressions); v[1] += cli(r); }
+for (const r of aEdad) { if (/unknown/i.test(r.age) || !['male', 'female'].includes(r.gender)) continue; const v = pz(r.ad_name).edad[r.age] ??= [0, 0, 0, 0], o = r.gender === 'female' ? 0 : 2; v[o] += n(r.impressions); v[o + 1] += cli(r); }
+for (const r of aReg) { if (r.region === 'Unknown') continue; const v = pz(r.ad_name).reg[FX[r.region] || r.region] ??= [0, 0]; v[0] += n(r.impressions); v[1] += cli(r); }
+for (const q of Object.values(A)) { if (q.n === 'Carrusel de destinos') [q.imp, q.cli] = C; q.edad = Object.entries(q.edad).sort().map(([k, v]) => [k, ...v]); q.reg = Object.entries(q.reg).map(([k, v]) => [k, ...v]).sort((a, b) => b[1] - a[1]); }
 let vis = 0;
 for (const r of conj) for (const x of [].concat(r.results || [])) if (/visit/.test(x.indicator || '')) for (const v of x.values || []) vis += n(v.value);
 const DD = Object.values(D).sort((a, b) => a.d < b.d ? -1 : 1), tot = i => DD.reduce((x, d) => x + d.ig[i] + d.fb[i] + d.ot[i], 0);
@@ -50,7 +65,7 @@ const sal = { corte: ahora.slice(0, 16) + ':00-05:00',
   dias: DD, edad: Object.values(E).sort((a, b) => a.e < b.e ? -1 : 1),
   regiones: region.filter(r => r.region !== 'Unknown').map(r => [FX[r.region] || r.region, n(r.impressions), cli(r), n(r.reach)]).sort((a, b) => b[1] - a[1]),
   piezas: Object.entries(Z).map(([k, v]) => [k, ...v]).sort((a, b) => b[1] - a[1]),
-  ubic: ubic.filter(r => n(r.impressions) >= 100).map(r => [r.publisher_platform, r.platform_position, n(r.impressions), cli(r)]), canales: {} };
+  ubic: ubic.filter(r => n(r.impressions) >= 100).map(r => [r.publisher_platform, r.platform_position, n(r.impressions), cli(r)]), canales: {}, anuncios: Object.values(A).sort((a, b) => b.imp - a.imp) };
 if (!vis) console.log('Aviso: no llegaron las visitas al perfil.');
 if (!seg) console.log('Aviso: no llegaron los seguidores de Instagram.');
 const s = c.subtle, b = x => Buffer.from(x).toString('base64'), curva = { name: 'ECDH', namedCurve: 'P-256' };
