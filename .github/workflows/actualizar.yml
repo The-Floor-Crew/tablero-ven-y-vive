@@ -1,0 +1,29 @@
+name: Actualizar datos
+on:
+  schedule:
+    - cron: '7,37 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: actualizar
+jobs:
+  datos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node actualiza.mjs
+        env:
+          META_TOKEN: ${{ secrets.META_TOKEN }}
+          META_ACCOUNT_ID: ${{ secrets.META_ACCOUNT_ID }}
+      - run: |
+          if ! git diff --quiet -- datos.enc.json; then
+            git config user.name "Actualizador"
+            git config user.email "actions@users.noreply.github.com"
+            git commit -m "Actualiza datos" -- datos.enc.json
+            git pull --rebase
+            git push
+          fi
