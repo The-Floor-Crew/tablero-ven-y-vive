@@ -47,13 +47,13 @@ for (const a of anuncios) { const p = Z[pieza(a.ad_name)] ??= [0, 0]; p[0] += n(
 let imp = n(T.impressions), clt = cli(T);
 const suma = i => Object.values(Z).reduce((x, v) => x + v[i], 0), C = Z['Carrusel de destinos'] ??= [0, 0];
 C[0] += Math.max(0, imp - suma(0)); C[1] += Math.max(0, clt - suma(1));
-const A = {}, pz = nm => A[pieza(nm)] ??= { n: pieza(nm), est: 'Pausado', imp: 0, cli: 0, int: 0, thr: 0, red: { ig: [0, 0], fb: [0, 0], ot: [0, 0] }, edad: {}, reg: {} };
+const A = {}, pz = nm => A[pieza(nm)] ??= { n: pieza(nm), est: 'Pausado', imp: 0, cli: 0, int: 0, thr: 0, obj: [0, 0, 0], red: { ig: [0, 0], fb: [0, 0], ot: [0, 0] }, edad: {}, reg: {} };
 for (const a of lista) { if (!a.name.includes(' | ')) continue; const q = pz(a.name); if (a.effective_status === 'ACTIVE') q.est = 'Activo'; else if (['PENDING_REVIEW', 'IN_PROCESS', 'PREAPPROVED'].includes(a.effective_status) && q.est !== 'Activo') q.est = 'En revisión'; }
-for (const a of anuncios) { const q = pz(a.ad_name); q.imp += n(a.impressions); q.cli += cli(a); q.int += acc(a, 'post_reaction') + acc(a, 'onsite_conversion.post_save') + acc(a, 'post') + acc(a, 'comment'); q.thr += n(a.video_thruplay_watched_actions?.[0]?.value); }
+for (const a of anuncios) { const q = pz(a.ad_name); q.imp += n(a.impressions); q.cli += cli(a); q.int += acc(a, 'post_reaction') + acc(a, 'onsite_conversion.post_save') + acc(a, 'post') + acc(a, 'comment'); q.thr += n(a.video_thruplay_watched_actions?.[0]?.value); if (a.ad_name.includes('| Alcance')) q.obj[0] += n(a.impressions); else { q.obj[1] += cli(a); q.obj[2] += n(a.impressions); } }
 for (const r of aRed) { const v = pz(r.ad_name).red[{ instagram: 'ig', facebook: 'fb' }[r.publisher_platform] || 'ot']; v[0] += n(r.impressions); v[1] += cli(r); }
 for (const r of aEdad) { if (/unknown/i.test(r.age) || !['male', 'female'].includes(r.gender)) continue; const v = pz(r.ad_name).edad[r.age] ??= [0, 0, 0, 0], o = r.gender === 'female' ? 0 : 2; v[o] += n(r.impressions); v[o + 1] += cli(r); }
 for (const r of aReg) { if (r.region === 'Unknown') continue; const v = pz(r.ad_name).reg[FX[r.region] || r.region] ??= [0, 0]; v[0] += n(r.impressions); v[1] += cli(r); }
-for (const q of Object.values(A)) { if (q.n === 'Carrusel de destinos') [q.imp, q.cli] = C; q.edad = Object.entries(q.edad).sort().map(([k, v]) => [k, ...v]); q.reg = Object.entries(q.reg).map(([k, v]) => [k, ...v]).sort((a, b) => b[1] - a[1]); }
+for (const q of Object.values(A)) { if (q.n === 'Carrusel de destinos') { q.obj[1] += C[1] - q.cli; q.obj[2] += C[0] - q.imp; [q.imp, q.cli] = C; } q.edad = Object.entries(q.edad).sort().map(([k, v]) => [k, ...v]); q.reg = Object.entries(q.reg).map(([k, v]) => [k, ...v]).sort((a, b) => b[1] - a[1]); }
 let vis = 0;
 for (const r of conj) for (const x of [].concat(r.results || [])) if (/visit/.test(x.indicator || '')) for (const v of x.values || []) vis += n(v.value);
 const DD = Object.values(D).sort((a, b) => a.d < b.d ? -1 : 1), tot = i => DD.reduce((x, d) => x + d.ig[i] + d.fb[i] + d.ot[i], 0);

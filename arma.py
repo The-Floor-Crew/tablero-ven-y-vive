@@ -27,9 +27,11 @@ c=Pz.setdefault("Carrusel de destinos",[0,0]); c[0]+=max(0,n(T["impressions"])-s
 # detalle por pieza (suma de todas las versiones del mismo anuncio)
 aed,areg,ared=[rd(p) for p in sys.argv[6:9]]
 A={}
-def pz(nm): return A.setdefault(pieza(nm),{"n":pieza(nm),"est":"Pausado","imp":0,"cli":0,"int":0,"thr":0,"red":{"ig":[0,0],"fb":[0,0],"ot":[0,0]},"edad":{},"reg":{}})
+def pz(nm): return A.setdefault(pieza(nm),{"n":pieza(nm),"est":"Pausado","imp":0,"cli":0,"int":0,"thr":0,"obj":[0,0,0],"red":{"ig":[0,0],"fb":[0,0],"ot":[0,0]},"edad":{},"reg":{}})
 for a in R["piezas"]:
     q=pz(a["name"]); q["imp"]+=n(a.get("impressions")); q["cli"]+=n(a.get("link_click")); q["int"]+=sum(n(a.get(k)) for k in("post_reaction","post_save","post_shares","comment")); q["thr"]+=n(a.get("video_thruplay_watched_actions"))
+    if "| Alcance" in a["name"]: q["obj"][0]+=n(a.get("impressions"))
+    else: q["obj"][1]+=n(a.get("link_click")); q["obj"][2]+=n(a.get("impressions"))
     e=a.get("effective_status","")
     if e=="ACTIVE": q["est"]="Activo"
     elif e in("PENDING_REVIEW","IN_PROCESS","PREAPPROVED") and q["est"]!="Activo": q["est"]="En revisión"
@@ -41,7 +43,9 @@ for r in aed:
 for r in areg:
     if r["region"]=="Unknown": continue
     v=pz(r["name"])["reg"].setdefault(FX.get(r["region"],r["region"]),[0,0]); v[0]+=n(r.get("impressions")); v[1]+=n(r.get("link_click"))
+# obj = [impresiones de la campaña de alcance, clics de la de tráfico, impresiones de la de tráfico]; la campaña archivada era de tráfico
 for q in A.values():
+    if q["n"]=="Carrusel de destinos" and Pz.get(q["n"]): q["obj"][1]+=Pz[q["n"]][1]-q["cli"]; q["obj"][2]+=Pz[q["n"]][0]-q["imp"]
     if q["n"]=="Carrusel de destinos" and Pz.get(q["n"]): q["imp"],q["cli"]=Pz[q["n"]]  # incluye la primera campaña archivada
     q["edad"]=[[k]+v for k,v in sorted(q["edad"].items())]; q["reg"]=[[k]+v for k,v in sorted(q["reg"].items(),key=lambda x:-x[1][0])]
 vis=sum(n(v["value"]) for s in R["conjuntos"] if "visit" in (s.get("results") or {}).get("indicator","") for v in s["results"].get("values",[]))
