@@ -152,11 +152,15 @@ const guarda={get(){try{return localStorage.getItem(LL)}catch(e){return null}},s
 async function abre(bits){const k=await S.importKey("raw",bits,"AES-GCM",false,["decrypt"]);
  const o=JSON.parse(new TextDecoder().decode(await S.decrypt({name:"AES-GCM",iv:u(CAJA.iv)},k,u(CAJA.c))));
  const pr=await S.importKey("pkcs8",u(o.priv),{name:"ECDH",namedCurve:"P-256"},false,["deriveBits"]);
- window.__leer=async(f="datos.enc.json")=>{const r=await fetch(f,{cache:"no-store"});if(!r.ok)throw 0;const d=await r.json();
+ const lee=async f=>{const r=await fetch(f,{cache:"no-store"});if(!r.ok)throw 0;const d=await r.json();
   const P=await S.importKey("raw",u(d.e),{name:"ECDH",namedCurve:"P-256"},false,[]);
   const h=await S.digest("SHA-256",await S.deriveBits({name:"ECDH",public:P},pr,256));
   const a=await S.importKey("raw",h,"AES-GCM",false,["decrypt"]);
   return JSON.parse(new TextDecoder().decode(await S.decrypt({name:"AES-GCM",iv:u(d.iv)},a,u(d.c))))};
+ // datos.enc.json se carga a mano; meta.enc.json y tiktok.enc.json los escribe la actualización automática. Aquí se juntan sin borrar nada.
+ window.__leer=async(f="datos.enc.json")=>{if(f!=="datos.enc.json")return lee(f);
+  const [d,m,t]=await Promise.all([lee(f),lee("meta.enc.json").catch(()=>null),lee("tiktok.enc.json").catch(()=>null)]);
+  const r=m&&!(Date.parse(d.corte)>Date.parse(m.corte))?{...d,...m,canales:d.canales}:d;if(t)r.tiktok_auto=t;return r};
  document.body.innerHTML=o.body;scrollTo(0,0);const s=document.createElement("script");s.textContent=o.js;document.body.appendChild(s)}
 if(!S){q("err").textContent="Este navegador no permite abrir el tablero. Pruebe con Chrome o Safari actualizado.";q("bt").disabled=true;return}
 q("mo").onchange=e=>q("cl").type=e.target.checked?"text":"password";
