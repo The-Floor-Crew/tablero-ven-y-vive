@@ -1,10 +1,8 @@
-// Trae resultados de Meta (sin gasto ni costos), los cifra y escribe datos.enc.json. El registro es público: no imprimir cifras.
-import { webcrypto as c } from 'node:crypto';
-import { writeFileSync } from 'node:fs';
+// Trae resultados de Meta (sin gasto ni costos), los cifra y escribe meta.enc.json. No toca datos.enc.json, que se carga a mano. El registro es público: no imprimir cifras.
+import { cifra } from './cifrar.mjs';
 const TOKEN = process.env.META_TOKEN, CUENTA = (process.env.META_ACCOUNT_ID || '').replace(/\D/g, '');
-if (!TOKEN || !CUENTA) { console.log('Faltan los secretos META_TOKEN o META_ACCOUNT_ID; no se actualiza.'); process.exit(0); }
+if (!TOKEN || !CUENTA) { console.log('::warning::Faltan los secretos META_TOKEN o META_ACCOUNT_ID; Meta no se actualiza.'); process.exit(0); }
 const API = process.env.META_API || 'https://graph.facebook.com';
-const PUB = 'BPRhF/rpUNQXPITBFmRN/LmeeftY9Yh5z6UVEbL/nN3RnBDy9bBJhk4dzxKq0lsY1rFTUq67TP3d3LPtbRfP60s=';
 const ahora = new Date(Date.now() - 5 * 36e5).toISOString(), hoy = ahora.slice(0, 10);
 const FIN = '2027-01-31';
 if (hoy > '2027-02-02') { console.log('La campaña ya terminó.'); process.exit(0); }
@@ -66,12 +64,8 @@ const sal = { corte: ahora.slice(0, 16) + ':00-05:00',
   dias: DD, edad: Object.values(E).sort((a, b) => a.e < b.e ? -1 : 1),
   regiones: region.filter(r => r.region !== 'Unknown').map(r => [FX[r.region] || r.region, n(r.impressions), cli(r), n(r.reach)]).sort((a, b) => b[1] - a[1]),
   piezas: Object.entries(Z).map(([k, v]) => [k, ...v]).sort((a, b) => b[1] - a[1]),
-  ubic: ubic.filter(r => n(r.impressions) >= 100).map(r => [r.publisher_platform, r.platform_position, n(r.impressions), cli(r)]), canales: {}, anuncios: Object.values(A).sort((a, b) => b.imp - a.imp) };
+  ubic: ubic.filter(r => n(r.impressions) >= 100).map(r => [r.publisher_platform, r.platform_position, n(r.impressions), cli(r)]), anuncios: Object.values(A).sort((a, b) => b.imp - a.imp) };
 if (!vis) console.log('Aviso: no llegaron las visitas al perfil.');
 if (!seg) console.log('Aviso: no llegaron los seguidores de Instagram.');
-const s = c.subtle, b = x => Buffer.from(x).toString('base64'), curva = { name: 'ECDH', namedCurve: 'P-256' };
-const P = await s.importKey('raw', Buffer.from(PUB, 'base64'), curva, false, []), e = await s.generateKey(curva, true, ['deriveBits']);
-const k = await s.importKey('raw', await s.digest('SHA-256', await s.deriveBits({ name: 'ECDH', public: P }, e.privateKey, 256)), 'AES-GCM', false, ['encrypt']);
-const iv = c.getRandomValues(new Uint8Array(12));
-writeFileSync('datos.enc.json', JSON.stringify({ e: b(await s.exportKey('raw', e.publicKey)), iv: b(iv), c: b(await s.encrypt({ name: 'AES-GCM', iv }, k, Buffer.from(JSON.stringify(sal)))) }));
-console.log('Datos cifrados y listos.');
+await cifra(sal, 'meta.enc.json');
+console.log('Datos de Meta cifrados y listos.');
