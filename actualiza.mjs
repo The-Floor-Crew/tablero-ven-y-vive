@@ -36,6 +36,10 @@ const [[T], anuncios, conj, dias, edad, region, ubic, aEdad, aReg, aRed, lista] 
   pide({ level: 'account', fields: F, breakdowns: 'publisher_platform,platform_position' }),
   pide({ level: 'ad', fields: NA, breakdowns: 'age,gender' }), pide({ level: 'ad', fields: NA, breakdowns: 'region' }), pide({ level: 'ad', fields: NA, breakdowns: 'publisher_platform' }), estados()]);
 if (!T) throw new Error('Meta no devolvió resultados');
+// Anuncios creados en el administrador sin el formato de nombre "pieza | fecha | versión"
+const ALIAS = { 'Nuevo anuncio de Reconocimiento': 'Comercial de año nuevo, alcance | 31 dic | Alcance', 'Campana 2026': 'Comercial de año nuevo, tráfico | 31 dic | Perfiles' };
+for (const L of [anuncios, aEdad, aReg, aRed]) for (const a of L) a.ad_name = ALIAS[a.ad_name] || a.ad_name;
+for (const a of lista) a.name = ALIAS[a.name] || a.name;
 const D = {}, E = {}, Z = {};
 for (const r of dias) { const d = D[r.date_start] ??= { d: r.date_start, ig: [0, 0], fb: [0, 0], ot: [0, 0] }, k = { instagram: 'ig', facebook: 'fb' }[r.publisher_platform] || 'ot'; d[k][0] += n(r.impressions); d[k][1] += cli(r); }
 for (const r of edad) { if (/unknown/i.test(r.age)) continue; const e = E[r.age] ??= { e: r.age, m: [0, 0], h: [0, 0], n: [0, 0] }, k = { female: 'm', male: 'h' }[r.gender] || 'n'; e[k][0] += n(r.impressions); e[k][1] += cli(r); }
@@ -45,7 +49,7 @@ for (const a of anuncios) { const p = Z[pieza(a.ad_name)] ??= [0, 0]; p[0] += n(
 let imp = n(T.impressions), clt = cli(T);
 const suma = i => Object.values(Z).reduce((x, v) => x + v[i], 0), C = Z['Carrusel de destinos'] ??= [0, 0];
 C[0] += Math.max(0, imp - suma(0)); C[1] += Math.max(0, clt - suma(1));
-const version = s => ({ Alcance: 'Campaña de alcance', IG: 'Tráfico, Instagram', FB: 'Tráfico, Facebook' })[s.split(' | ').pop()] || 'Tráfico, primera versión';
+const version = s => ({ Alcance: 'Campaña de alcance', IG: 'Tráfico, Instagram', FB: 'Tráfico, Facebook', Perfiles: 'Tráfico, Instagram y Facebook' })[s.split(' | ').pop()] || 'Tráfico, primera versión';
 const A = {}, pz = nm => A[pieza(nm)] ??= { n: pieza(nm), est: 'Pausado', imp: 0, cli: 0, int: 0, thr: 0, obj: [0, 0, 0], ver: [], red: { ig: [0, 0], fb: [0, 0], ot: [0, 0] }, edad: {}, reg: {} };
 for (const a of lista) { if (!a.name.includes(' | ')) continue; const q = pz(a.name); if (a.effective_status === 'ACTIVE') q.est = 'Activo'; else if (['PENDING_REVIEW', 'IN_PROCESS', 'PREAPPROVED'].includes(a.effective_status) && q.est !== 'Activo') q.est = 'En revisión'; }
 for (const a of anuncios) { const q = pz(a.ad_name); q.imp += n(a.impressions); q.cli += cli(a); q.int += acc(a, 'post_reaction') + acc(a, 'onsite_conversion.post_save') + acc(a, 'post') + acc(a, 'comment'); q.thr += n(a.video_thruplay_watched_actions?.[0]?.value); if (n(a.reach)) q.ver.push([version(a.ad_name), n(a.impressions), n(a.reach)]); if (a.ad_name.includes('| Alcance')) q.obj[0] += n(a.impressions); else { q.obj[1] += cli(a); q.obj[2] += n(a.impressions); } }
